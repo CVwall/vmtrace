@@ -103,19 +103,22 @@ bool lfu(Page page) {
 }
 
 void usage() {
-    fprintf(stderr, "Usage: vmtrace -p fifo|lru|clock|lfu [-n pages] command [args...]\n");
+    fprintf(stderr, "Usage: vmtrace -p fifo|lru|clock|lfu [-n pages] [-v] [-q] command [args...]\n");
     exit(1);
 }
 
 int main(int argc, char* argv[]) {
     std::string policy;
+    bool verbose = false, quiet = false;
 
     // '+' stops parsing at the command name, so its flags go to the tracee
     int opt;
-    while ((opt = getopt(argc, argv, "+p:n:")) != -1) {
+    while ((opt = getopt(argc, argv, "+p:n:vq")) != -1) {
         switch (opt) {
             case 'p': policy = optarg; break;
             case 'n': maxFrames = atoi(optarg); break;
+            case 'v': verbose = true; break;
+            case 'q': quiet = true; break;
             default: usage();
         }
     }
@@ -159,8 +162,13 @@ int main(int argc, char* argv[]) {
             bool fault = reference(page_num);
             if (fault) pageFaults++;
 
-            if (page_num != lastPage)
+            if (quiet) {
+                if (fault) printf("Page Fault #%ld at %llx\n", pageFaults, page_num);
+            } else if (page_num != lastPage) {
                 printf("[%ld/%ld] at %llx Page %llx\n", refCount, pageFaults, mem_addr, page_num);
+            } else if (verbose) {
+                printf("[%ld/%ld] at %llx\n", refCount, pageFaults, mem_addr);
+            }
             lastPage = page_num;
             // Continue tracing to the next instruction of the child process
             ptrace((__ptrace_request) PTRACE_SINGLESTEP, ch_pid, nullptr, nullptr);
